@@ -137,6 +137,13 @@
                 <i class="fa-solid fa-trash-can sm:mr-1"></i> <span class="hidden md:inline">Xóa trắng</span>
             </button>
 
+            <!-- Load File Button -->
+            <input type="file" id="load-html-input" accept=".html,.htm,.txt" class="hidden" onchange="handleLoadHtmlFile(event)">
+            <button onclick="triggerLoadHtmlFile()" title="Tải file .html từ máy lên để chạy"
+                    class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors flex items-center">
+                <i class="fa-solid fa-folder-open sm:mr-1"></i> <span class="hidden md:inline">Mở file</span>
+            </button>
+
             <!-- Save File Button -->
             <button onclick="saveFile()" title="Tải file .html về máy"
                     class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors">
@@ -574,6 +581,34 @@
             renderOutput();
             document.getElementById('error-banner').classList.add('hidden');
         }
+    }
+
+    function triggerLoadHtmlFile() {
+        const input = document.getElementById('load-html-input');
+        if (input) {
+            input.value = '';
+            input.click();
+        }
+    }
+
+    function handleLoadHtmlFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const content = e.target.result || '';
+            if (editor) {
+                editor.setValue(content);
+                editor.refresh();
+            }
+            document.getElementById('error-banner').classList.add('hidden');
+            renderOutput(true);
+        };
+        reader.onerror = function() {
+            alert('Không thể đọc tệp tin HTML vừa chọn. Vui lòng thử lại!');
+        };
+        reader.readAsText(file, 'UTF-8');
     }
 
     function saveFile() {

@@ -97,11 +97,11 @@
     <!-- Action Toolbar (Desktop & Mobile Responsive) -->
     <div class="bg-slate-800 border-b border-slate-700 px-3 sm:px-6 py-2.5 flex items-center justify-between text-white shadow-md z-10 shrink-0">
         <div class="flex items-center space-x-2 sm:space-x-3">
-            <span class="w-8 h-8 rounded-xl {% if current_lang == 'cpp' %}bg-blue-600{% else %}bg-amber-500 text-slate-950{% endif %} flex items-center justify-center font-black text-sm shadow">
+            <span id="lang-badge-icon" class="w-8 h-8 rounded-xl {% if current_lang == 'cpp' %}bg-blue-600{% else %}bg-amber-500 text-slate-950{% endif %} flex items-center justify-center font-black text-sm shadow">
                 {% if current_lang == 'cpp' %}&lt;/&gt;{% else %}<i class="fa-brands fa-python text-lg"></i>{% endif %}
             </span>
             <div>
-                <h1 class="text-xs sm:text-sm font-bold tracking-tight">
+                <h1 id="lang-title-text" class="text-xs sm:text-sm font-bold tracking-tight">
                     {% if current_lang == 'cpp' %}Trình Biên Dịch & Chạy C++ (GCC 14.2){% else %}Trình Thông Dịch & Chạy Python 3.14{% endif %}
                 </h1>
                 <p class="text-[10px] text-slate-400 hidden sm:block">Chạy code tự do, nhập input tùy ý và xem output tức thì</p>
@@ -115,10 +115,17 @@
                 <i class="fa-solid fa-trash-can sm:mr-1"></i> <span class="hidden sm:inline">Xóa trắng</span>
             </button>
 
+            <!-- Load File Button -->
+            <input type="file" id="load-code-input" accept=".cpp,.c,.cc,.cxx,.h,.hpp,.py,.txt" class="hidden" onchange="handleLoadCodeFile(event)">
+            <button onclick="triggerLoadCodeFile()" title="Mở file C++ (.cpp) hoặc Python (.py) từ máy lên để chạy"
+                    class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors flex items-center">
+                <i class="fa-solid fa-folder-open sm:mr-1"></i> <span class="hidden sm:inline">Mở file</span>
+            </button>
+
             <!-- Save File Button -->
             <button onclick="saveFile()" title="Tải file mã nguồn về máy"
                     class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
-                <i class="fa-solid fa-download sm:mr-1"></i> <span class="hidden sm:inline">Lưu file .{{ 'cpp' if current_lang == 'cpp' else 'py' }}</span>
+                <i class="fa-solid fa-download sm:mr-1"></i> <span id="save-file-label" class="hidden sm:inline">Lưu file .{{ 'cpp' if current_lang == 'cpp' else 'py' }}</span>
             </button>
 
             <!-- Reset Button -->
@@ -128,10 +135,10 @@
             </button>
 
             <!-- Language Switcher -->
-            <a href="{% if current_lang == 'cpp' %}/run-python{% else %}/run-cpp{% endif %}"
+            <a id="lang-switch-link" href="{% if current_lang == 'cpp' %}/run-python{% else %}/run-cpp{% endif %}"
                class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors">
                 <i class="fa-solid fa-arrow-right-arrow-left mr-1"></i>
-                <span>Chuyển sang {% if current_lang == 'cpp' %}Python{% else %}C++{% endif %}</span>
+                <span id="lang-switch-label">Chuyển sang {% if current_lang == 'cpp' %}Python{% else %}C++{% endif %}</span>
             </a>
 
             <!-- Run Button -->
@@ -198,7 +205,7 @@
 
 {% block scripts %}
 <script>
-    const CURRENT_LANG = "{{ current_lang }}";
+    let CURRENT_LANG = "{{ current_lang }}";
 
     const DEFAULT_CPP = `#include <iostream>
 #include <vector>
@@ -278,9 +285,9 @@ else:
     ];
 
     // Hàm sinh gợi ý thông minh kết hợp từ khóa chuẩn và biến do học sinh tự đặt
-    function createSmartHint(lang) {
-        const keywords = (lang === 'cpp') ? CPP_KEYWORDS : PYTHON_KEYWORDS;
+    function createSmartHint() {
         return function(cm) {
+            const keywords = (CURRENT_LANG === 'cpp') ? CPP_KEYWORDS : PYTHON_KEYWORDS;
             const cur = cm.getCursor();
             const token = cm.getTokenAt(cur);
             const word = token.string.trim();
@@ -331,7 +338,7 @@ else:
         const textarea = document.getElementById('code-area');
         textarea.value = (CURRENT_LANG === 'cpp') ? DEFAULT_CPP : DEFAULT_PYTHON;
 
-        const smartHintFunc = createSmartHint(CURRENT_LANG);
+        const smartHintFunc = createSmartHint();
 
         editor = CodeMirror.fromTextArea(textarea, {
             mode: (CURRENT_LANG === 'cpp') ? 'text/x-c++src' : 'python',
@@ -459,6 +466,69 @@ else:
             editor.setValue('');
             document.getElementById('output-area').innerHTML = '<span class="text-slate-600">// Mã nguồn đã được xóa trắng.</span>';
         }
+    }
+
+    function applyLanguageSwitch(targetLang) {
+        CURRENT_LANG = targetLang;
+        if (editor && editor.setOption) {
+            editor.setOption('mode', targetLang === 'cpp' ? 'text/x-c++src' : 'python');
+        }
+        const badgeIcon = document.getElementById('lang-badge-icon');
+        const titleText = document.getElementById('lang-title-text');
+        const saveLabel = document.getElementById('save-file-label');
+        const switchLink = document.getElementById('lang-switch-link');
+        const switchLabel = document.getElementById('lang-switch-label');
+
+        if (badgeIcon) {
+            badgeIcon.className = `w-8 h-8 rounded-xl ${targetLang === 'cpp' ? 'bg-blue-600' : 'bg-amber-500 text-slate-950'} flex items-center justify-center font-black text-sm shadow`;
+            badgeIcon.innerHTML = targetLang === 'cpp' ? '&lt;/&gt;' : '<i class="fa-brands fa-python text-lg"></i>';
+        }
+        if (titleText) {
+            titleText.textContent = targetLang === 'cpp' ? 'Trình Biên Dịch & Chạy C++ (GCC 14.2)' : 'Trình Thông Dịch & Chạy Python 3.14';
+        }
+        if (saveLabel) {
+            saveLabel.textContent = targetLang === 'cpp' ? 'Lưu file .cpp' : 'Lưu file .py';
+        }
+        if (switchLink) {
+            switchLink.href = targetLang === 'cpp' ? '/run-python' : '/run-cpp';
+        }
+        if (switchLabel) {
+            switchLabel.textContent = targetLang === 'cpp' ? 'Chuyển sang Python' : 'Chuyển sang C++';
+        }
+    }
+
+    function triggerLoadCodeFile() {
+        const input = document.getElementById('load-code-input');
+        if (input) {
+            input.value = '';
+            input.click();
+        }
+    }
+
+    function handleLoadCodeFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const fileName = (file.name || '').toLowerCase();
+        if (fileName.endsWith('.py')) {
+            if (CURRENT_LANG !== 'python') applyLanguageSwitch('python');
+        } else if (/\.(cpp|c|cc|cxx|h|hpp)$/.test(fileName)) {
+            if (CURRENT_LANG !== 'cpp') applyLanguageSwitch('cpp');
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const content = e.target.result || '';
+            if (editor) {
+                editor.setValue(content);
+                editor.refresh();
+            }
+            executeCode();
+        };
+        reader.onerror = function() {
+            alert('Không thể đọc tệp tin mã nguồn vừa chọn. Vui lòng thử lại!');
+        };
+        reader.readAsText(file, 'UTF-8');
     }
 
     function saveFile() {

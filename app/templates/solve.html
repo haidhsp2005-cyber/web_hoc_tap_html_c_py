@@ -225,6 +225,13 @@
                 <i class="fa-solid fa-trash-can sm:mr-1"></i> <span class="hidden sm:inline">Xóa trắng</span>
             </button>
 
+            <!-- Load Code File Button -->
+            <input type="file" id="load-problem-file-input" accept=".html,.htm,.cpp,.c,.cc,.cxx,.h,.hpp,.py,.txt" class="hidden" onchange="handleLoadProblemFile(event)">
+            <button onclick="triggerLoadProblemFile()" title="Tải file HTML, C++ hoặc Python từ máy lên để chạy"
+                    class="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-xl border border-indigo-700 text-indigo-200 bg-indigo-950/70 hover:bg-indigo-800 transition-colors">
+                <i class="fa-solid fa-folder-open sm:mr-1"></i> <span class="hidden sm:inline">Mở file</span>
+            </button>
+
             <!-- Save Code Button -->
             <button onclick="saveProblemCode()" title="Tải mã nguồn về máy"
                     class="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-xl border border-slate-700 text-slate-200 bg-slate-900 hover:bg-slate-700 transition-colors">
@@ -801,6 +808,64 @@
                 updateLivePreview();
             }
         }
+    }
+
+    // Load Code from local file (.html, .cpp, .py) & auto run
+    function triggerLoadProblemFile() {
+        const input = document.getElementById('load-problem-file-input');
+        if (input) {
+            input.value = '';
+            input.click();
+        }
+    }
+
+    function handleLoadProblemFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const fileName = (file.name || '').toLowerCase();
+        const langSelect = document.getElementById('language-select');
+        let detectedLang = null;
+
+        if (fileName.endsWith('.html') || fileName.endsWith('.htm')) {
+            detectedLang = 'html';
+        } else if (fileName.endsWith('.py')) {
+            detectedLang = 'python';
+        } else if (/\.(cpp|c|cc|cxx|h|hpp)$/.test(fileName)) {
+            detectedLang = 'cpp';
+        }
+
+        if (detectedLang && langSelect) {
+            const hasOption = Array.from(langSelect.options).some(opt => opt.value === detectedLang);
+            if (hasOption && langSelect.value !== detectedLang) {
+                langSelect.value = detectedLang;
+                const mode = detectedLang === 'cpp' ? 'text/x-c++src' : (detectedLang === 'python' ? 'python' : 'htmlmixed');
+                if (editor && editor.setOption) {
+                    editor.setOption('mode', mode);
+                }
+                switchLanguageUI(detectedLang);
+            }
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const content = e.target.result || '';
+            if (editor) {
+                editor.setValue(content);
+                editor.refresh();
+            }
+            const activeLang = langSelect ? langSelect.value : 'cpp';
+            if (activeLang === 'html') {
+                updateLivePreview();
+                switchHtmlRightTab('preview');
+            } else if (typeof executeCurrentCode === 'function') {
+                executeCurrentCode();
+            }
+        };
+        reader.onerror = function() {
+            alert('Không thể đọc tệp tin vừa chọn. Vui lòng thử lại!');
+        };
+        reader.readAsText(file, 'UTF-8');
     }
 
     // Save Code to file
